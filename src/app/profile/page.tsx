@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -11,6 +12,7 @@ export default function ProfilePage() {
   const { currentUser, logout } = useAuth();
   const { eventsRsvpdJa } = useEvents();
   const router = useRouter();
+  const [testMsg, setTestMsg] = useState('');
 
   const rsvpd = eventsRsvpdJa(currentUser!).sort(
     (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
@@ -46,6 +48,28 @@ export default function ProfilePage() {
             {rsvpd.length} {rsvpd.length === 1 ? 'Zusage' : 'Zusagen'}
           </span>
         </div>
+      </div>
+
+      {/* Test Notification */}
+      <div className="mx-4 mt-3 bg-[#252830] rounded-2xl p-5">
+        <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-3">Benachrichtigungen</p>
+        <button
+          onClick={async () => {
+            setTestMsg('Sende...');
+            const res = await fetch('/api/push/test', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username: currentUser }),
+            });
+            const data = await res.json();
+            setTestMsg(data.ok ? '✅ Gesendet – schau aufs Handy!' : `❌ ${data.error}`);
+            setTimeout(() => setTestMsg(''), 6000);
+          }}
+          className="w-full py-3 rounded-xl bg-[#7C5CBF]/20 border border-[#7C5CBF]/40 text-[#a07de0] text-sm font-medium hover:bg-[#7C5CBF]/30 transition-colors"
+        >
+          Test-Notification senden
+        </button>
+        {testMsg && <p className="mt-2 text-xs text-white/50 text-center">{testMsg}</p>}
       </div>
 
       {/* RSVPs */}
