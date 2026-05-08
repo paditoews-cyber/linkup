@@ -77,6 +77,7 @@ export function EventProvider({ children }: { children: ReactNode }) {
   };
 
   const setRsvp = async (eventId: string, username: string, status: RsvpStatus) => {
+    const event = events.find(e => e.id === eventId);
     setEvents(prev =>
       prev.map(e =>
         e.id === eventId ? { ...e, rsvps: { ...e.rsvps, [username]: status } } : e,
@@ -87,6 +88,19 @@ export function EventProvider({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, status }),
     });
+
+    if (event && status === 'ja' && event.creatorUsername !== username) {
+      fetch('/api/push/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usernames: [event.creatorUsername],
+          title: `✅ ${username} hat zugesagt`,
+          body: event.title,
+          url: `/event/${eventId}`,
+        }),
+      }).catch(() => {});
+    }
   };
 
   const findById = (id: string) => events.find(e => e.id === id);
