@@ -57,10 +57,14 @@ export default function ProfilePage() {
 
         <button
           onClick={async () => {
-            setTestMsg('Aktiviere...');
+            setTestMsg('1/3 Berechtigung prüfen...');
+            const perm = Notification.permission;
+            setTestMsg(`1/3 Berechtigung: ${perm}`);
+            await new Promise(r => setTimeout(r, 600));
+            setTestMsg('2/3 Subscription erstellen...');
             const result = await enablePush(currentUser!);
             if (result === 'ok') {
-              setTestMsg('✅ Aktiviert! Teste jetzt:');
+              setTestMsg('✅ Gespeichert! Jetzt Test senden.');
             } else {
               setTestMsg(`❌ ${result}`);
             }
