@@ -1,0 +1,33 @@
+'use client';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import BottomNav from './BottomNav';
+
+export default function AppShell({ children }: { children: React.ReactNode }) {
+  const { currentUser, initialized } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (initialized && !currentUser) {
+      router.replace('/login');
+    }
+  }, [initialized, currentUser, router]);
+
+  if (!initialized) {
+    return (
+      <div className="min-h-screen bg-[#1a1d24] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#7C5CBF] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!currentUser) return null;
+
+  return (
+    <div className="min-h-screen bg-[#1a1d24] text-white">
+      <div className="pb-20">{children}</div>
+      <BottomNav />
+    </div>
+  );
+}

@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  * {
+    -webkit-font-smoothing: antialiased;
+  }
+  input[type='date'],
+  input[type='time'] {
+    color-scheme: dark;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .bg-white\/6 {
+    background-color: rgb(255 255 255 / 0.06);
+  }
+  .bg-white\/8 {
+    background-color: rgb(255 255 255 / 0.08);
+  }
+  .bg-white\/12 {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+  .bg-white\/4 {
+    background-color: rgb(255 255 255 / 0.04);
+  }
+}
