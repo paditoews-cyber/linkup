@@ -23,6 +23,14 @@
   .pt-safe {
     padding-top: env(safe-area-inset-top, 0px);
   }
+  /* Content scroll area: clears BottomNav (64px) + iOS home indicator */
+  .pb-nav {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* FAB: sits above BottomNav with gap */
+  .bottom-fab {
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
   .bg-white\/6 {
     background-color: rgb(255 255 255 / 0.06);
   }

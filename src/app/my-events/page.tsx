@@ -50,7 +50,7 @@ export default function MyEventsPage() {
 
       <button
         onClick={() => router.push('/create-event')}
-        className="fixed bottom-[88px] right-4 bg-[#7C5CBF] text-white px-5 py-3.5 rounded-2xl font-semibold shadow-xl shadow-[#7C5CBF]/30 flex items-center gap-2 active:scale-95 transition-transform z-40"
+        className="fixed bottom-fab right-4 bg-[#7C5CBF] text-white px-5 py-3.5 rounded-2xl font-semibold shadow-xl shadow-[#7C5CBF]/30 flex items-center gap-2 active:scale-95 transition-transform z-40"
       >
         <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
           <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />

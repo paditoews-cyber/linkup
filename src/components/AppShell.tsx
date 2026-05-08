@@ -28,7 +28,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-[#1a1d24] text-white">
-      <div className="pb-20">{children}</div>
+      <div className="pb-nav">{children}</div>
       <BottomNav />
     </div>
   );
