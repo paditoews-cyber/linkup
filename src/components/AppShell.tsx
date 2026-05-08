@@ -2,11 +2,13 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { usePush } from '@/hooks/usePush';
 import BottomNav from './BottomNav';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { currentUser, initialized } = useAuth();
   const router = useRouter();
+  usePush(currentUser);
 
   useEffect(() => {
     if (initialized && !currentUser) {

@@ -34,6 +34,20 @@ export function EventProvider({ children }: { children: ReactNode }) {
   const createEvent = (data: Omit<Event, 'id' | 'rsvps'>): string => {
     const id = uuid();
     persist([...events, { ...data, id, rsvps: {} }]);
+
+    if (data.invitedUsers.length > 0) {
+      fetch('/api/push/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usernames: data.invitedUsers,
+          title: `📅 ${data.creatorUsername} lädt dich ein`,
+          body: data.title,
+          url: `/event/${id}`,
+        }),
+      }).catch(() => {});
+    }
+
     return id;
   };
 
