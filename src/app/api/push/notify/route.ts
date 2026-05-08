@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { kv } from '@vercel/kv';
+import { Redis } from '@upstash/redis';
 import webpush from 'web-push';
+
+const redis = new Redis({
+  url: process.env.KV_REST_API_URL!,
+  token: process.env.KV_REST_API_TOKEN!,
+});
 
 webpush.setVapidDetails(
   `mailto:${process.env.VAPID_SUBJECT}`,
@@ -11,9 +16,9 @@ webpush.setVapidDetails(
 export async function POST(req: NextRequest) {
   const { usernames, title, body, url } = await req.json();
 
-  const results = await Promise.allSettled(
-    (usernames as string[]).map(async username => {
-      const sub = await kv.get(`push:${username}`);
+  await Promise.allSettled(
+    (usernames as string[]).map(async (username: string) => {
+      const sub = await redis.get(`push:${username}`);
       if (!sub) return;
       await webpush.sendNotification(
         sub as webpush.PushSubscription,
@@ -22,5 +27,5 @@ export async function POST(req: NextRequest) {
     })
   );
 
-  return NextResponse.json({ ok: true, results: results.map(r => r.status) });
+  return NextResponse.json({ ok: true });
 }
