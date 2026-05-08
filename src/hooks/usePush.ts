@@ -1,10 +1,12 @@
 'use client';
 import { useEffect } from 'react';
 
-function urlBase64ToUint8Array(base64: string) {
+const VAPID_PUBLIC_KEY = 'BHBVyaCxrs5qxv2f9OciaiHLb4zsQ-d_qkbx8x9IV-hJYjG7mUZWUp2_yl9zrssnYhoXCMm_dmdpZznfbQ8eNUo';
+
+function urlBase64ToUint8Array(base64url: string) {
+  const base64 = base64url.trim().replace(/-/g, '+').replace(/_/g, '/');
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
-  const b64 = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const raw = window.atob(b64);
+  const raw = window.atob(base64 + padding);
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   return out;
@@ -33,7 +35,7 @@ export async function enablePush(username: string): Promise<string> {
     const existing = await reg.pushManager.getSubscription();
     const sub = existing ?? await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!),
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
     });
 
     const res = await fetch('/api/push/subscribe', {
