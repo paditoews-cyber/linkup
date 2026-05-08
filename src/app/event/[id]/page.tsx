@@ -102,12 +102,17 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
               </svg>
               {format(new Date(event.dateTime), 'EEEE, dd. MMMM yyyy – HH:mm', { locale: de })}
             </div>
-            <div className="flex items-center gap-2 text-sm text-white/55">
-              <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 shrink-0 text-white/35">
+            <a
+              href={`https://maps.apple.com/?q=${encodeURIComponent(event.locationAddress || event.location)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-start gap-2 text-sm text-white/55 hover:text-white/80 transition-colors"
+            >
+              <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-white/35">
                 <path fillRule="evenodd" d="M8 1.5a4.5 4.5 0 00-4.5 4.5c0 2.89 3.141 6.814 4.208 8.037a.386.386 0 00.584 0C9.359 12.814 12.5 8.89 12.5 6A4.5 4.5 0 008 1.5zM6.5 6a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z" clipRule="evenodd" />
               </svg>
-              {event.location}
-            </div>
+              <span>{event.locationAddress || event.location}</span>
+            </a>
             <div className="flex items-center gap-2">
               <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 shrink-0 text-white/35">
                 <path d="M8 8a3 3 0 100-6 3 3 0 000 6zM12.735 14c.618 0 1.093-.561.872-1.139a6.002 6.002 0 00-11.215 0c-.22.578.254 1.139.872 1.139h9.47z" />

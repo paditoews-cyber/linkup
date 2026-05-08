@@ -5,6 +5,7 @@ import { de } from 'date-fns/locale';
 import AppShell from '@/components/AppShell';
 import UserAvatar from '@/components/UserAvatar';
 import DateTimePicker from '@/components/DateTimePicker';
+import LocationPicker, { LocationResult } from '@/components/LocationPicker';
 import { useAuth } from '@/context/AuthContext';
 import { useEvents } from '@/context/EventContext';
 import { ALL_USERS, CATEGORIES, EventStatus } from '@/types';
@@ -28,11 +29,18 @@ export default function EventForm({ editId, onSaved, onCancel }: Props) {
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [description, setDescription] = useState(existing?.description ?? '');
-  const [location, setLocation] = useState(existing?.location ?? '');
   const [dateTime, setDateTime] = useState<Date | null>(
     existing ? new Date(existing.dateTime) : null,
   );
   const [showPicker, setShowPicker] = useState(false);
+  const [location, setLocation] = useState<LocationResult | null>(
+    existing?.locationLat ? {
+      display: existing.location,
+      address: existing.locationAddress,
+      lat: existing.locationLat,
+      lng: existing.locationLng!,
+    } : null,
+  );
   const [invited, setInvited] = useState<string[]>(existing?.invitedUsers ?? []);
   const [status, setStatus] = useState<EventStatus>(existing?.status ?? 'geplant');
   const [category, setCategory] = useState(existing?.category ?? '');
@@ -45,7 +53,7 @@ export default function EventForm({ editId, onSaved, onCancel }: Props) {
 
   const handleSubmit = () => {
     if (!title.trim()) return setError('Titel ist erforderlich.');
-    if (!location.trim()) return setError('Ort ist erforderlich.');
+    if (!location) return setError('Ort ist erforderlich.');
     if (!dateTime) return setError('Datum und Uhrzeit sind erforderlich.');
     if (!category) return setError('Bitte eine Kategorie wählen.');
     setError('');
@@ -53,7 +61,10 @@ export default function EventForm({ editId, onSaved, onCancel }: Props) {
     const data = {
       title: title.trim(),
       description: description.trim(),
-      location: location.trim(),
+      location: location.display,
+      locationAddress: location.address,
+      locationLat: location.lat,
+      locationLng: location.lng,
       dateTime: dateTime.toISOString(),
       creatorUsername: currentUser!,
       invitedUsers: invited,
@@ -97,12 +108,7 @@ export default function EventForm({ editId, onSaved, onCancel }: Props) {
               value={description}
               onChange={e => setDescription(e.target.value)}
             />
-            <input
-              className={INPUT}
-              placeholder="Ort *"
-              value={location}
-              onChange={e => setLocation(e.target.value)}
-            />
+            <LocationPicker value={location} onChange={setLocation} />
 
             {/* Date/time trigger */}
             <button

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Event, CATEGORIES } from '@/types';
+import { useUserLocation, distanceKm } from '@/hooks/useUserLocation';
 import UserAvatar from './UserAvatar';
 
 interface Props {
@@ -19,6 +20,10 @@ export default function EventCard({ event, currentUser, onEdit, onDelete }: Prop
   const dateStr = format(new Date(event.dateTime), 'EEE, dd.MM. – HH:mm', { locale: de });
   const cat = CATEGORIES.find(c => c.label === event.category);
   const isFest = event.status === 'fest';
+  const userCoords = useUserLocation();
+  const dist = (userCoords && event.locationLat && event.locationLng)
+    ? distanceKm(userCoords.lat, userCoords.lng, event.locationLat, event.locationLng)
+    : null;
 
   return (
     <div className="mx-4 my-2 bg-[#252830] rounded-2xl overflow-hidden">
@@ -94,6 +99,9 @@ export default function EventCard({ event, currentUser, onEdit, onDelete }: Prop
                 <path fillRule="evenodd" d="M8 1.5a4.5 4.5 0 00-4.5 4.5c0 2.89 3.141 6.814 4.208 8.037a.386.386 0 00.584 0C9.359 12.814 12.5 8.89 12.5 6A4.5 4.5 0 008 1.5zM6.5 6a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z" clipRule="evenodd" />
               </svg>
               {event.location}
+              {dist !== null && (
+                <span className="text-white/30 text-xs">· {dist} km</span>
+              )}
             </p>
           </div>
 

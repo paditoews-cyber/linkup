@@ -43,7 +43,10 @@ export interface Event {
   id: string;
   title: string;
   description: string;
-  location: string;
+  location: string;        // Kurzname (Stadt/Ort) für Feed-Anzeige
+  locationAddress: string; // Volle Adresse für Detail-Seite
+  locationLat?: number;
+  locationLng?: number;
   dateTime: string;
   creatorUsername: string;
   invitedUsers: string[];
