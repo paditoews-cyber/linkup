@@ -1,0 +1,44 @@
+import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
+import { getUser, getUserByEmail, saveUser, createSession } from '@/lib/redis';
+
+export async function POST(req: NextRequest) {
+  const { username, password, email } = await req.json();
+
+  const u = (username ?? '').trim();
+  const e = (email ?? '').trim().toLowerCase();
+
+  if (!u || !password || !e) {
+    return NextResponse.json({ error: 'Alle Felder ausfüllen' }, { status: 400 });
+  }
+  if (u.length < 2 || u.length > 20) {
+    return NextResponse.json({ error: 'Benutzername: 2–20 Zeichen' }, { status: 400 });
+  }
+  if (!/^[a-zA-ZäöüÄÖÜß0-9_]+$/.test(u)) {
+    return NextResponse.json({ error: 'Nur Buchstaben, Zahlen und _' }, { status: 400 });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) {
+    return NextResponse.json({ error: 'Ungültige E-Mail-Adresse' }, { status: 400 });
+  }
+  if ((password as string).length < 6) {
+    return NextResponse.json({ error: 'Passwort min. 6 Zeichen' }, { status: 400 });
+  }
+
+  const [existingUser, existingEmail] = await Promise.all([getUser(u), getUserByEmail(e)]);
+  if (existingUser) {
+    return NextResponse.json({ error: 'Benutzername bereits vergeben' }, { status: 409 });
+  }
+  if (existingEmail) {
+    return NextResponse.json({ error: 'E-Mail-Adresse bereits registriert' }, { status: 409 });
+  }
+
+  const passwordHash = await bcrypt.hash(password as string, 10);
+  await saveUser(u, passwordHash, e);
+
+  const token = await createSession(u);
+  const res = NextResponse.json({ username: u });
+  res.cookies.set('linkup-session', token, {
+    httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30,
+  });
+  return res;
+}

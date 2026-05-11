@@ -1,0 +1,27 @@
+import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
+import { getUser, getUserByEmail, createSession } from '@/lib/redis';
+
+export async function POST(req: NextRequest) {
+  const { username, password } = await req.json();
+
+  const input = (username ?? '').trim();
+  const isEmail = input.includes('@');
+  const user = isEmail ? await getUserByEmail(input) : await getUser(input);
+
+  if (!user) {
+    return NextResponse.json({ error: 'Ungültige Anmeldedaten' }, { status: 401 });
+  }
+
+  const valid = await bcrypt.compare(password as string, user.passwordHash);
+  if (!valid) {
+    return NextResponse.json({ error: 'Ungültige Anmeldedaten' }, { status: 401 });
+  }
+
+  const token = await createSession(user.username);
+  const res = NextResponse.json({ username: user.username });
+  res.cookies.set('linkup-session', token, {
+    httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30,
+  });
+  return res;
+}

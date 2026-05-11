@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 
@@ -15,16 +16,14 @@ export default function LoginPage() {
     if (initialized && currentUser) router.replace('/feed');
   }, [initialized, currentUser, router]);
 
-  const handleLogin = () => {
-    if (!username || !password) {
-      setError('Bitte alle Felder ausfüllen');
-      return;
-    }
-    if (login(username.trim(), password)) {
-      router.replace('/feed');
-    } else {
-      setError('Ungültiger Benutzername oder Passwort');
-    }
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async () => {
+    if (!username || !password) { setError('Bitte alle Felder ausfüllen'); return; }
+    setLoading(true);
+    const err = await login(username.trim(), password);
+    setLoading(false);
+    if (err) { setError(err); } else { router.replace('/feed'); }
   };
 
   return (
@@ -47,9 +46,9 @@ export default function LoginPage() {
         <div className="space-y-3">
           <input
             type="text"
-            placeholder="Benutzername"
+            placeholder="Benutzername oder E-Mail"
             value={username}
-            autoComplete="username"
+            autoComplete="username email"
             onChange={e => { setUsername(e.target.value); setError(''); }}
             onKeyDown={e => e.key === 'Enter' && handleLogin()}
             className="w-full bg-[#252830] rounded-xl px-4 py-3.5 text-white placeholder-white/30 outline-none focus:ring-2 focus:ring-[#7C5CBF] transition-shadow"
@@ -91,11 +90,19 @@ export default function LoginPage() {
 
           <button
             onClick={handleLogin}
-            className="w-full bg-[#7C5CBF] hover:bg-[#6B4DAE] active:bg-[#5E42A0] text-white font-semibold py-3.5 rounded-xl transition-colors shadow-lg shadow-[#7C5CBF]/20"
+            disabled={loading}
+            className="w-full bg-[#7C5CBF] hover:bg-[#6B4DAE] active:bg-[#5E42A0] text-white font-semibold py-3.5 rounded-xl transition-colors shadow-lg shadow-[#7C5CBF]/20 disabled:opacity-60"
           >
-            Anmelden
+            {loading ? 'Anmelden…' : 'Anmelden'}
           </button>
         </div>
+
+        <p className="text-center text-white/35 text-sm">
+          Noch kein Konto?{' '}
+          <Link href="/register" className="text-[#7C5CBF] font-medium">
+            Registrieren
+          </Link>
+        </p>
       </div>
     </div>
   );

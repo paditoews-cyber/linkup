@@ -5,14 +5,101 @@ export const redis = new Redis({
   token: process.env.KV_REST_API_TOKEN!,
 });
 
-const KEY = 'linkup:events';
+const EVENTS_KEY = 'linkup:events';
+const USERS_KEY = 'linkup:users';
+
+// ── Events ──────────────────────────────────────────────────────────────────
 
 export async function getEvents() {
-  const data = await redis.get<string>(KEY);
+  const data = await redis.get<string>(EVENTS_KEY);
   if (!data) return [];
   return typeof data === 'string' ? JSON.parse(data) : data;
 }
 
 export async function saveEvents(events: unknown[]) {
-  await redis.set(KEY, JSON.stringify(events));
+  await redis.set(EVENTS_KEY, JSON.stringify(events));
+}
+
+// ── Users ────────────────────────────────────────────────────────────────────
+
+type UserRecord = { username: string; passwordHash: string; email?: string };
+
+export async function getUser(username: string): Promise<UserRecord | null> {
+  const data = await redis.get<string>(`user:${username.toLowerCase()}`);
+  if (!data) return null;
+  try {
+    return typeof data === 'string' ? (JSON.parse(data) as UserRecord) : (data as unknown as UserRecord);
+  } catch { return null; }
+}
+
+export async function getUserByEmail(email: string): Promise<UserRecord | null> {
+  const username = await redis.get<string>(`email-to-user:${email.toLowerCase()}`);
+  if (!username) return null;
+  return getUser(typeof username === 'string' ? username : (username as unknown as string));
+}
+
+export async function saveUser(username: string, passwordHash: string, email?: string) {
+  const obj: UserRecord = { username, passwordHash };
+  if (email) obj.email = email.toLowerCase();
+  await redis.set(`user:${username.toLowerCase()}`, JSON.stringify(obj));
+  if (email) {
+    await redis.set(`email-to-user:${email.toLowerCase()}`, username);
+  }
+  const users = await getAllUsernames();
+  if (!users.some(u => u.toLowerCase() === username.toLowerCase())) {
+    await redis.set(USERS_KEY, JSON.stringify([...users, username]));
+  }
+}
+
+export async function getAllUsernames(): Promise<string[]> {
+  const data = await redis.get<string>(USERS_KEY);
+  if (!data) return [];
+  try {
+    return typeof data === 'string' ? JSON.parse(data) : (data as string[]);
+  } catch { return []; }
+}
+
+// ── Sessions ─────────────────────────────────────────────────────────────────
+
+export async function createSession(username: string): Promise<string> {
+  const { randomUUID } = await import('crypto');
+  const token = randomUUID();
+  await redis.set(`session:${token}`, username, { ex: 60 * 60 * 24 * 30 });
+  return token;
+}
+
+export async function getSession(token: string): Promise<string | null> {
+  const data = await redis.get<string>(`session:${token}`);
+  return typeof data === 'string' ? data : null;
+}
+
+export async function deleteSession(token: string): Promise<void> {
+  await redis.del(`session:${token}`);
+}
+
+// ── Friend Requests ───────────────────────────────────────────────────────────
+
+function inKey(username: string) { return `freq-in:${username.toLowerCase()}`; }
+function outKey(username: string) { return `freq-out:${username.toLowerCase()}`; }
+
+async function getList(key: string): Promise<string[]> {
+  const data = await redis.get<unknown>(key);
+  if (!data) return [];
+  return typeof data === 'string' ? JSON.parse(data) : (data as string[]);
+}
+
+export async function getIncomingRequests(username: string): Promise<string[]> {
+  return getList(inKey(username));
+}
+
+export async function getSentRequests(username: string): Promise<string[]> {
+  return getList(outKey(username));
+}
+
+export async function saveIncomingRequests(username: string, list: string[]): Promise<void> {
+  await redis.set(inKey(username), JSON.stringify(list));
+}
+
+export async function saveSentRequests(username: string, list: string[]): Promise<void> {
+  await redis.set(outKey(username), JSON.stringify(list));
 }
