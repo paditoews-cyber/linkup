@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 
 interface FriendsCtx {
@@ -28,7 +28,7 @@ export function FriendsProvider({ children }: { children: ReactNode }) {
   const [incoming, setIncoming] = useState<string[]>([]);
   const [sent, setSent] = useState<string[]>([]);
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     if (!currentUser) { setFriends([]); setIncoming([]); setSent([]); return; }
     fetch(`/api/friends?username=${encodeURIComponent(currentUser)}`)
       .then(r => r.json())
@@ -39,6 +39,13 @@ export function FriendsProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {});
   }, [currentUser]);
+
+  useEffect(() => { reload(); }, [reload]);
+
+  useEffect(() => {
+    const id = setInterval(reload, 10000);
+    return () => clearInterval(id);
+  }, [reload]);
 
   const post = async (target: string, action: string) => {
     const res = await fetch('/api/friends', {
