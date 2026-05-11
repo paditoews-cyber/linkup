@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getUser, getUserByEmail, saveUser, createSession, buildDisplayName } from '@/lib/redis';
+import { randomUUID } from 'crypto';
+import { getUser, getUserByEmail, saveUser, buildDisplayName, saveVerifyToken } from '@/lib/redis';
+import { authRatelimit } from '@/lib/ratelimit';
+import { sendVerificationEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
+  const ip = req.headers.get('x-forwarded-for') ?? 'anonymous';
+  const { success } = await authRatelimit.limit(`register:${ip}`);
+  if (!success) {
+    return NextResponse.json({ error: 'Zu viele Versuche. Bitte 15 Minuten warten.' }, { status: 429 });
+  }
+
   const { username, password, email, firstName, lastName } = await req.json();
 
   const u = (username ?? '').trim();
@@ -35,13 +44,12 @@ export async function POST(req: NextRequest) {
   }
 
   const passwordHash = await bcrypt.hash(password as string, 10);
-  await saveUser(u, passwordHash, e, fn || undefined, ln || undefined);
+  await saveUser(u, passwordHash, e, fn || undefined, ln || undefined, false);
+
+  const token = randomUUID();
+  await saveVerifyToken(token, u);
+  await sendVerificationEmail(e, token);
 
   const displayName = buildDisplayName({ username: u, passwordHash, firstName: fn || undefined, lastName: ln || undefined });
-  const token = await createSession(u);
-  const res = NextResponse.json({ username: u, displayName });
-  res.cookies.set('linkup-session', token, {
-    httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30,
-  });
-  return res;
+  return NextResponse.json({ ok: true, email: e, displayName });
 }

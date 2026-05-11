@@ -9,14 +9,33 @@ import { useAuth } from '@/context/AuthContext';
 import { useEvents } from '@/context/EventContext';
 import { enablePush } from '@/hooks/usePush';
 
+type View = 'main' | 'edit' | 'delete';
+
+const INPUT = 'w-full bg-[#1a1d24] rounded-xl px-4 py-3 text-white text-sm placeholder-white/30 outline-none focus:ring-2 focus:ring-[#7C5CBF] transition-shadow border border-white/8 focus:border-[#7C5CBF]';
+
 export default function ProfilePage() {
-  const { currentUser, currentDisplayName, logout } = useAuth();
+  const { currentUser, currentDisplayName, logout, refreshUsers } = useAuth();
   const { eventsRsvpdJa } = useEvents();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [testMsg, setTestMsg] = useState('');
   const [photoKey, setPhotoKey] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [view, setView] = useState<View>('main');
+
+  // Edit state
+  const [firstName, setFirstName] = useState(() => currentDisplayName?.split(' ')[0] ?? '');
+  const [lastName, setLastName] = useState(() => currentDisplayName?.split(' ').slice(1).join(' ') ?? '');
+  const [editEmail, setEditEmail] = useState('');
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [editMsg, setEditMsg] = useState('');
+  const [editLoading, setEditLoading] = useState(false);
+
+  // Delete state
+  const [deletePw, setDeletePw] = useState('');
+  const [deleteMsg, setDeleteMsg] = useState('');
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const rsvpd = eventsRsvpdJa(currentUser!).sort(
     (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
@@ -31,7 +50,6 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-
     const reader = new FileReader();
     reader.onload = ev => {
       const imgEl = document.createElement('img');
@@ -41,16 +59,13 @@ export default function ProfilePage() {
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(imgEl.width * scale);
         canvas.height = Math.round(imgEl.height * scale);
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+        canvas.getContext('2d')!.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-
         await fetch('/api/avatar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username: currentUser, image: dataUrl }),
         });
-
         clearAvatarCache(currentUser!);
         setPhotoKey(k => k + 1);
         setUploading(false);
@@ -59,6 +74,133 @@ export default function ProfilePage() {
     };
     reader.readAsDataURL(file);
   };
+
+  const handleSaveEdit = async () => {
+    setEditLoading(true);
+    setEditMsg('');
+    const body: Record<string, string> = { firstName, lastName };
+    if (editEmail) body.email = editEmail;
+    if (newPw) { body.newPassword = newPw; body.currentPassword = currentPw; }
+    const res = await fetch('/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    setEditLoading(false);
+    if (!res.ok) { setEditMsg(data.error); return; }
+    await refreshUsers();
+    setEditMsg('✅ Gespeichert');
+    setCurrentPw(''); setNewPw(''); setEditEmail('');
+    setTimeout(() => setView('main'), 1000);
+  };
+
+  const handleDelete = async () => {
+    setDeleteLoading(true);
+    setDeleteMsg('');
+    const res = await fetch('/api/profile', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: deletePw }),
+    });
+    const data = await res.json();
+    setDeleteLoading(false);
+    if (!res.ok) { setDeleteMsg(data.error); return; }
+    router.replace('/login');
+  };
+
+  if (view === 'edit') {
+    return (
+      <AppShell>
+        <div className="pt-14 px-4 pb-3 flex items-center gap-3">
+          <button onClick={() => setView('main')} className="text-white/60 hover:text-white transition-colors">
+            <svg viewBox="0 0 20 20" fill="currentColor" className="w-6 h-6">
+              <path fillRule="evenodd" d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z" clipRule="evenodd" />
+            </svg>
+          </button>
+          <h1 className="text-lg font-bold">Profil bearbeiten</h1>
+        </div>
+
+        <div className="px-4 space-y-3 pb-8">
+          <div className="bg-[#252830] rounded-2xl p-5 space-y-3">
+            <p className="text-xs font-semibold text-white/40 uppercase tracking-wide">Name</p>
+            <div className="flex gap-2">
+              <input className={INPUT} placeholder="Vorname" value={firstName} onChange={e => setFirstName(e.target.value)} />
+              <input className={INPUT} placeholder="Nachname" value={lastName} onChange={e => setLastName(e.target.value)} />
+            </div>
+          </div>
+
+          <div className="bg-[#252830] rounded-2xl p-5 space-y-3">
+            <p className="text-xs font-semibold text-white/40 uppercase tracking-wide">E-Mail ändern</p>
+            <input className={INPUT} type="email" placeholder="Neue E-Mail-Adresse (optional)" value={editEmail} onChange={e => setEditEmail(e.target.value)} />
+          </div>
+
+          <div className="bg-[#252830] rounded-2xl p-5 space-y-3">
+            <p className="text-xs font-semibold text-white/40 uppercase tracking-wide">Passwort ändern</p>
+            <input className={INPUT} type="password" placeholder="Aktuelles Passwort" value={currentPw} onChange={e => setCurrentPw(e.target.value)} />
+            <input className={INPUT} type="password" placeholder="Neues Passwort (min. 6 Zeichen)" value={newPw} onChange={e => setNewPw(e.target.value)} />
+          </div>
+
+          {editMsg && (
+            <p className={`text-sm text-center px-1 ${editMsg.startsWith('✅') ? 'text-emerald-400' : 'text-red-400'}`}>{editMsg}</p>
+          )}
+
+          <button
+            onClick={handleSaveEdit}
+            disabled={editLoading}
+            className="w-full bg-[#7C5CBF] hover:bg-[#6B4DAE] text-white font-semibold py-3.5 rounded-xl transition-colors disabled:opacity-60"
+          >
+            {editLoading ? 'Speichern…' : 'Speichern'}
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (view === 'delete') {
+    return (
+      <AppShell>
+        <div className="pt-14 px-4 pb-3 flex items-center gap-3">
+          <button onClick={() => setView('main')} className="text-white/60 hover:text-white transition-colors">
+            <svg viewBox="0 0 20 20" fill="currentColor" className="w-6 h-6">
+              <path fillRule="evenodd" d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z" clipRule="evenodd" />
+            </svg>
+          </button>
+          <h1 className="text-lg font-bold text-red-400">Konto löschen</h1>
+        </div>
+
+        <div className="px-4 space-y-4 pb-8">
+          <div className="bg-red-500/10 border border-red-500/25 rounded-2xl p-5">
+            <p className="text-red-400 font-semibold mb-1">Achtung – unwiderruflich</p>
+            <p className="text-white/50 text-sm leading-relaxed">
+              Dein Konto, deine Freundschaften und dein Profil werden dauerhaft gelöscht. Deine erstellten Events bleiben anonym erhalten.
+            </p>
+          </div>
+
+          <div className="bg-[#252830] rounded-2xl p-5 space-y-3">
+            <p className="text-xs font-semibold text-white/40 uppercase tracking-wide">Zur Bestätigung Passwort eingeben</p>
+            <input
+              className={INPUT}
+              type="password"
+              placeholder="Passwort"
+              value={deletePw}
+              onChange={e => setDeletePw(e.target.value)}
+            />
+          </div>
+
+          {deleteMsg && <p className="text-red-400 text-sm text-center">{deleteMsg}</p>}
+
+          <button
+            onClick={handleDelete}
+            disabled={deleteLoading || !deletePw}
+            className="w-full bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-400 font-semibold py-3.5 rounded-xl transition-colors disabled:opacity-40"
+          >
+            {deleteLoading ? 'Löschen…' : 'Konto dauerhaft löschen'}
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
@@ -79,27 +221,18 @@ export default function ProfilePage() {
       {/* Profile card */}
       <div className="mx-4 bg-[#252830] rounded-2xl p-6 flex flex-col items-center gap-3">
         <div className="relative">
-          <UserAvatar key={photoKey} username={currentUser!} size={80} />
+          <UserAvatar key={photoKey} username={currentUser!} displayName={currentDisplayName ?? undefined} size={80} />
           <button
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
             className="absolute bottom-0 right-0 w-7 h-7 bg-[#7C5CBF] rounded-full flex items-center justify-center shadow-lg active:scale-90 transition-transform"
           >
-            {uploading ? (
-              <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 text-white">
-                <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-              </svg>
-            )}
+            {uploading
+              ? <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              : <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 text-white"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" /></svg>
+            }
           </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handlePhotoChange}
-          />
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
         </div>
         <div className="text-center">
           <h2 className="text-xl font-bold">{currentDisplayName ?? currentUser}</h2>
@@ -110,12 +243,21 @@ export default function ProfilePage() {
             {rsvpd.length} {rsvpd.length === 1 ? 'Zusage' : 'Zusagen'}
           </span>
         </div>
+
+        <button
+          onClick={() => setView('edit')}
+          className="mt-1 flex items-center gap-1.5 text-white/40 text-xs hover:text-white/70 transition-colors"
+        >
+          <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
+            <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+          </svg>
+          Profil bearbeiten
+        </button>
       </div>
 
       {/* Notifications */}
       <div className="mx-4 mt-3 bg-[#252830] rounded-2xl p-5 space-y-2">
         <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-3">Benachrichtigungen</p>
-
         <button
           onClick={async () => {
             setTestMsg('1/3 Berechtigung prüfen...');
@@ -124,17 +266,12 @@ export default function ProfilePage() {
             await new Promise(r => setTimeout(r, 600));
             setTestMsg('2/3 Subscription erstellen...');
             const result = await enablePush(currentUser!);
-            if (result === 'ok') {
-              setTestMsg('✅ Gespeichert! Jetzt Test senden.');
-            } else {
-              setTestMsg(`❌ ${result}`);
-            }
+            setTestMsg(result === 'ok' ? '✅ Gespeichert! Jetzt Test senden.' : `❌ ${result}`);
           }}
           className="w-full py-3 rounded-xl bg-[#7C5CBF]/20 border border-[#7C5CBF]/40 text-[#a07de0] text-sm font-medium hover:bg-[#7C5CBF]/30 transition-colors"
         >
           Notifications aktivieren
         </button>
-
         <button
           onClick={async () => {
             setTestMsg('Sende...');
@@ -150,18 +287,14 @@ export default function ProfilePage() {
         >
           Test-Notification senden
         </button>
-
         {testMsg && <p className="pt-1 text-xs text-white/50 text-center">{testMsg}</p>}
       </div>
 
       {/* RSVPs */}
       <div className="px-4 mt-6">
         <h2 className="text-base font-bold text-white/80 mb-3">Meine Zusagen</h2>
-
         {rsvpd.length === 0 ? (
-          <div className="bg-[#252830] rounded-2xl p-6 text-center text-white/30">
-            Noch keine Zusagen
-          </div>
+          <div className="bg-[#252830] rounded-2xl p-6 text-center text-white/30">Noch keine Zusagen</div>
         ) : (
           <div className="space-y-2">
             {rsvpd.map(event => (
@@ -186,6 +319,16 @@ export default function ProfilePage() {
             ))}
           </div>
         )}
+      </div>
+
+      {/* Danger zone */}
+      <div className="px-4 mt-6 pb-8">
+        <button
+          onClick={() => setView('delete')}
+          className="w-full py-3 rounded-xl bg-red-500/8 border border-red-500/20 text-red-400/70 text-sm font-medium hover:bg-red-500/15 hover:text-red-400 transition-colors"
+        >
+          Konto löschen
+        </button>
       </div>
     </AppShell>
   );

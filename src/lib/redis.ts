@@ -28,6 +28,7 @@ export type UserRecord = {
   email?: string;
   firstName?: string;
   lastName?: string;
+  verified?: boolean;
 };
 
 export interface UserInfo {
@@ -61,8 +62,9 @@ export async function saveUser(
   email?: string,
   firstName?: string,
   lastName?: string,
+  verified = false,
 ) {
-  const obj: UserRecord = { username, passwordHash };
+  const obj: UserRecord = { username, passwordHash, verified };
   if (email) obj.email = email.toLowerCase();
   if (firstName) obj.firstName = firstName;
   if (lastName) obj.lastName = lastName;
@@ -75,13 +77,50 @@ export async function saveUser(
   }
 }
 
+export async function updateUser(username: string, patch: Partial<Omit<UserRecord, 'username'>>) {
+  const existing = await getUser(username);
+  if (!existing) return;
+  const updated: UserRecord = { ...existing, ...patch };
+  if (patch.email && patch.email !== existing.email) {
+    if (existing.email) await redis.del(`email-to-user:${existing.email}`);
+    await redis.set(`email-to-user:${patch.email.toLowerCase()}`, username);
+  }
+  await redis.set(`user:${username.toLowerCase()}`, JSON.stringify(updated));
+  // update displayName in users list
+  const users = await getAllUsers();
+  const newDisplayName = buildDisplayName(updated);
+  await redis.set(USERS_KEY, JSON.stringify(
+    users.map(u => u.username.toLowerCase() === username.toLowerCase()
+      ? { username: u.username, displayName: newDisplayName }
+      : u,
+    ),
+  ));
+}
+
+export async function deleteUser(username: string) {
+  const user = await getUser(username);
+  if (!user) return;
+  const lc = username.toLowerCase();
+  const dels: Promise<unknown>[] = [
+    redis.del(`user:${lc}`),
+    redis.del(`freq-in:${lc}`),
+    redis.del(`freq-out:${lc}`),
+    redis.del(`friends:${lc}`),
+    redis.del(`push:${lc}`),
+    redis.del(`avatar:${lc}`),
+  ];
+  if (user.email) dels.push(redis.del(`email-to-user:${user.email}`));
+  await Promise.all(dels);
+  const users = await getAllUsers();
+  await redis.set(USERS_KEY, JSON.stringify(users.filter(u => u.username.toLowerCase() !== lc)));
+}
+
 export async function getAllUsers(): Promise<UserInfo[]> {
   const data = await redis.get<string>(USERS_KEY);
   if (!data) return [];
   try {
     const parsed = typeof data === 'string' ? JSON.parse(data) : data;
     if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
-      // backward compat: old format was string[]
       return (parsed as string[]).map(u => ({ username: u, displayName: u }));
     }
     return parsed as UserInfo[];
@@ -108,6 +147,21 @@ export async function getSession(token: string): Promise<string | null> {
 
 export async function deleteSession(token: string): Promise<void> {
   await redis.del(`session:${token}`);
+}
+
+// ── E-Mail-Verifizierung ──────────────────────────────────────────────────────
+
+export async function saveVerifyToken(token: string, username: string) {
+  await redis.set(`verify:${token}`, username, { ex: 60 * 60 * 24 }); // 24h
+}
+
+export async function getVerifyToken(token: string): Promise<string | null> {
+  const data = await redis.get<string>(`verify:${token}`);
+  return typeof data === 'string' ? data : null;
+}
+
+export async function deleteVerifyToken(token: string) {
+  await redis.del(`verify:${token}`);
 }
 
 // ── Friend Requests ───────────────────────────────────────────────────────────
