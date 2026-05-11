@@ -66,6 +66,10 @@ export default function LoginPage() {
             <h1 className="text-4xl font-bold tracking-tight">LinkUp</h1>
             <p className="text-white/45 mt-1.5 text-[15px]">Plane Events mit deinen Freunden</p>
           </div>
+          <div className="inline-flex items-center gap-1.5 bg-[#7C5CBF]/15 border border-[#7C5CBF]/30 rounded-full px-3.5 py-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#7C5CBF] animate-pulse" />
+            <p className="text-[#a07de0] text-xs font-medium">Geschlossene Beta · Nur für Testnutzer</p>
+          </div>
         </div>
 
         {/* Form */}
