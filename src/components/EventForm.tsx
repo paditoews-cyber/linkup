@@ -301,7 +301,7 @@ export default function EventForm({ editId, onSaved, onCancel }: Props) {
                 <p className="text-xs text-white/35">Alle deine Freunde werden automatisch eingeladen und benachrichtigt.</p>
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm text-white font-medium">Freunde laden Freunde ein</p>
+                    <p className="text-sm text-white font-medium">Freunde von Freunden</p>
                     <p className="text-xs text-white/40 mt-0.5">Freunde von Freunden sehen das Event im Feed</p>
                   </div>
                   <Toggle value={friendsInviteFriends} onChange={setFriendsInviteFriends} />
