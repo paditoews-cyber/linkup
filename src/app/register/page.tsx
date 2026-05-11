@@ -36,13 +36,9 @@ export default function RegisterPage() {
       return;
     }
     setLoading(true);
-    const result = await register(username.trim(), password, email.trim().toLowerCase(), firstName.trim(), lastName.trim());
+    const err = await register(username.trim(), password, email.trim().toLowerCase(), firstName.trim(), lastName.trim());
     setLoading(false);
-    if (typeof result === 'string') {
-      setError(result);
-    } else {
-      router.replace(`/verify-pending?email=${encodeURIComponent(email.trim().toLowerCase())}`);
-    }
+    if (err) { setError(err); } else { router.replace('/feed'); }
   };
 
   const EyeIcon = ({ open }: { open: boolean }) => open ? (

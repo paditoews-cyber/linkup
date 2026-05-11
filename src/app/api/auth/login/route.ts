@@ -24,14 +24,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Ungültige Anmeldedaten' }, { status: 401 });
   }
 
-  if (user.verified === false) {
-    return NextResponse.json({
-      error: 'E-Mail noch nicht bestätigt. Bitte prüfe dein Postfach.',
-      unverified: true,
-      email: user.email,
-    }, { status: 403 });
-  }
-
   const token = await createSession(user.username);
   const displayName = buildDisplayName(user);
   const res = NextResponse.json({ username: user.username, displayName });

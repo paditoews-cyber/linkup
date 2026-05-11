@@ -72,7 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const data = await res.json();
     if (!res.ok) return data.error ?? 'Fehler';
-    // Registration succeeded — user must verify email, no session yet
+    setCurrentUser(data.username);
+    setCurrentDisplayName(data.displayName ?? data.username);
     await refreshUsers();
     return null;
   };

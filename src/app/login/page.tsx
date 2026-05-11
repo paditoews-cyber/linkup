@@ -9,8 +9,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
-  const [unverifiedEmail, setUnverifiedEmail] = useState('');
-  const [resentOk, setResentOk] = useState(false);
   const { login, currentUser, initialized } = useAuth();
   const router = useRouter();
 
@@ -23,33 +21,9 @@ export default function LoginPage() {
   const handleLogin = async () => {
     if (!username || !password) { setError('Bitte alle Felder ausfüllen'); return; }
     setLoading(true);
-    setUnverifiedEmail('');
-    setResentOk(false);
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: username.trim(), password }),
-    });
-    const data = await res.json();
+    const err = await login(username.trim(), password);
     setLoading(false);
-    if (res.ok) {
-      await login(username.trim(), password);
-      router.replace('/feed');
-    } else if (data.unverified) {
-      setUnverifiedEmail(data.email ?? '');
-      setError(data.error);
-    } else {
-      setError(data.error ?? 'Fehler');
-    }
-  };
-
-  const handleResend = async () => {
-    await fetch('/api/auth/resend-verification', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: unverifiedEmail }),
-    });
-    setResentOk(true);
+    if (err) { setError(err); } else { router.replace('/feed'); }
   };
 
   return (
@@ -113,13 +87,8 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <div className="bg-red-500/12 border border-red-500/25 rounded-xl px-4 py-3 text-red-400 text-sm text-center space-y-2">
-              <p>{error}</p>
-              {unverifiedEmail && (
-                resentOk
-                  ? <p className="text-emerald-400">✅ E-Mail erneut gesendet</p>
-                  : <button onClick={handleResend} className="text-[#a07de0] underline text-xs">E-Mail erneut senden</button>
-              )}
+            <div className="bg-red-500/12 border border-red-500/25 rounded-xl px-4 py-3 text-red-400 text-sm text-center">
+              {error}
             </div>
           )}
 

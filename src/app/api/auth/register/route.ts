@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { randomUUID } from 'crypto';
-import { getUser, getUserByEmail, saveUser, buildDisplayName, saveVerifyToken } from '@/lib/redis';
+import { getUser, getUserByEmail, saveUser, buildDisplayName, createSession } from '@/lib/redis';
 import { authRatelimit } from '@/lib/ratelimit';
-import { sendVerificationEmail } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for') ?? 'anonymous';
@@ -44,12 +42,13 @@ export async function POST(req: NextRequest) {
   }
 
   const passwordHash = await bcrypt.hash(password as string, 10);
-  await saveUser(u, passwordHash, e, fn || undefined, ln || undefined, false);
-
-  const token = randomUUID();
-  await saveVerifyToken(token, u);
-  await sendVerificationEmail(e, token);
+  await saveUser(u, passwordHash, e, fn || undefined, ln || undefined, true);
 
   const displayName = buildDisplayName({ username: u, passwordHash, firstName: fn || undefined, lastName: ln || undefined });
-  return NextResponse.json({ ok: true, email: e, displayName });
+  const token = await createSession(u);
+  const res = NextResponse.json({ username: u, displayName });
+  res.cookies.set('linkup-session', token, {
+    httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30,
+  });
+  return res;
 }
