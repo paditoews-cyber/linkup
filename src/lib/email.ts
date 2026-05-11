@@ -1,12 +1,11 @@
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY!);
-
 const FROM = process.env.RESEND_FROM ?? 'LinkUp <onboarding@resend.dev>';
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://linkup-jet.vercel.app';
 
 export async function sendVerificationEmail(email: string, token: string) {
-  const link = `${BASE_URL}/verify?token=${token}`;
+  const resend = new Resend(process.env.RESEND_API_KEY!);
+  const link = `${BASE_URL}/api/auth/verify?token=${token}`;
   await resend.emails.send({
     from: FROM,
     to: email,
