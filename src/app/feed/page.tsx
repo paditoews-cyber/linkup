@@ -45,14 +45,15 @@ export default function FeedPage() {
   const upcoming = [...events]
     .filter(e => new Date(e.dateTime) >= todayStart)
     .filter(e => {
-      if (e.creatorUsername === currentUser) return true;
       const m = getEventMode(e);
+      if (m === 'öffentlich') return false; // öffentlich → Entdecken only
+      if (e.creatorUsername === currentUser) return true;
       if (m === 'privat') return e.invitedUsers.includes(currentUser!);
       if (m === 'offen') {
         if (e.invitedUsers.includes(currentUser!)) return true;
         return !!(e.friendsInviteFriends && e.invitedUsers.some(u => friends.includes(u)));
       }
-      return false; // öffentlich events go to Entdecken only
+      return false;
     })
     .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime());
 
