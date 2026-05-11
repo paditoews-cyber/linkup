@@ -1,8 +1,10 @@
+'use client';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { Event, CATEGORIES } from '@/types';
+import { Event, CATEGORIES, getEventMode } from '@/types';
 import { useUserLocation, distanceKm } from '@/hooks/useUserLocation';
+import { useFriends } from '@/context/FriendsContext';
 import UserAvatar from './UserAvatar';
 
 interface Props {
@@ -13,13 +15,17 @@ interface Props {
 }
 
 export default function EventCard({ event, currentUser, onEdit, onDelete }: Props) {
-  const rsvp = event.rsvps[currentUser];
+  const { friends } = useFriends();
   const ja = Object.values(event.rsvps).filter(v => v === 'ja').length;
-  const vielleicht = Object.values(event.rsvps).filter(v => v === 'vielleicht').length;
-  const nein = Object.values(event.rsvps).filter(v => v === 'nein').length;
+  const friendsJa = friends.filter(u => event.rsvps[u] === 'ja').length;
   const dateStr = format(new Date(event.dateTime), 'EEE, dd.MM. – HH:mm', { locale: de });
   const cat = CATEGORIES.find(c => c.label === event.category);
   const isFest = event.status === 'fest';
+  const eventMode = getEventMode(event);
+  const modeBar = { privat: 'bg-yellow-400', offen: 'bg-[#7C5CBF]', öffentlich: 'bg-red-500' }[eventMode];
+  const modeDot = { privat: 'bg-yellow-400', offen: 'bg-[#7C5CBF]', öffentlich: 'bg-red-500' }[eventMode];
+  const modeText = { privat: 'text-yellow-400', offen: 'text-[#a07de0]', öffentlich: 'text-red-400' }[eventMode];
+  const modeLabel = { privat: 'Privat', offen: 'Offen', öffentlich: 'Öffentlich' }[eventMode];
   const userCoords = useUserLocation();
   const dist = (userCoords && event.locationLat && event.locationLng)
     ? distanceKm(userCoords.lat, userCoords.lng, event.locationLat, event.locationLng)
@@ -27,8 +33,8 @@ export default function EventCard({ event, currentUser, onEdit, onDelete }: Prop
 
   return (
     <div className="mx-4 my-2 bg-[#252830] rounded-2xl overflow-hidden">
-      {/* Status accent bar */}
-      <div className={`h-[3px] ${isFest ? 'bg-emerald-500' : 'bg-blue-500'}`} />
+      {/* Mode accent bar */}
+      <div className={`h-[3px] ${modeBar}`} />
 
       <div className="p-4">
         {/* Top row: emoji + title + action buttons */}
@@ -40,8 +46,8 @@ export default function EventCard({ event, currentUser, onEdit, onDelete }: Prop
             <Link href={`/event/${event.id}`}>
               <h3 className="text-white font-bold text-[17px] leading-snug">{event.title}</h3>
             </Link>
-            {/* Status badge with glowing dot */}
-            <div className="flex items-center gap-1.5 mt-1">
+            {/* Status + mode badges */}
+            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
               <span className="relative flex h-2 w-2">
                 <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${isFest ? 'bg-emerald-400' : 'bg-blue-400'}`} />
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${isFest ? 'bg-emerald-400' : 'bg-blue-400'}`} />
@@ -49,6 +55,9 @@ export default function EventCard({ event, currentUser, onEdit, onDelete }: Prop
               <span className={`text-xs font-medium ${isFest ? 'text-emerald-400' : 'text-blue-400'}`}>
                 {isFest ? 'Fest' : 'Geplant'}
               </span>
+              <span className="text-white/20 text-xs">·</span>
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${modeDot}`} />
+              <span className={`text-xs font-medium ${modeText}`}>{modeLabel}</span>
               {cat && (
                 <span className="text-white/25 text-xs">· {cat.label}</span>
               )}
@@ -107,13 +116,12 @@ export default function EventCard({ event, currentUser, onEdit, onDelete }: Prop
 
           <div className="mt-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <UserAvatar username={event.creatorUsername} size={20} />
-              <span className="text-white/35 text-xs">{event.creatorUsername}</span>
+              <UserAvatar username={event.creatorUsername} displayName={event.creatorDisplayName} size={20} />
+              <span className="text-white/35 text-xs">{event.creatorDisplayName ?? event.creatorUsername}</span>
             </div>
             <div className="flex gap-2">
-              <Badge emoji="✅" count={ja} active={rsvp === 'ja'} />
-              <Badge emoji="❓" count={vielleicht} active={rsvp === 'vielleicht'} />
-              <Badge emoji="❌" count={nein} active={rsvp === 'nein'} />
+              <CountBadge icon="check" count={ja} label="Zusagen" />
+              <CountBadge icon="friends" count={friendsJa} label="Freunde" />
             </div>
           </div>
         </Link>
@@ -122,14 +130,20 @@ export default function EventCard({ event, currentUser, onEdit, onDelete }: Prop
   );
 }
 
-function Badge({ emoji, count, active }: { emoji: string; count: number; active: boolean }) {
+function CountBadge({ icon, count, label }: { icon: 'check' | 'friends'; count: number; label: string }) {
   return (
-    <span className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs ${
-      active
-        ? 'bg-[#7C5CBF]/25 border border-[#7C5CBF] text-white font-semibold'
-        : 'bg-white/5 text-white/40'
-    }`}>
-      {emoji} {count}
+    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-white/5 text-white/50">
+      {icon === 'check' ? (
+        <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3 text-emerald-400 shrink-0">
+          <path fillRule="evenodd" d="M12.416 3.376a.75.75 0 01.208 1.04l-5 7.5a.75.75 0 01-1.154.114l-3-3a.75.75 0 011.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 011.04-.207z" clipRule="evenodd" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3 text-[#7C5CBF] shrink-0">
+          <path d="M8 8a3 3 0 100-6 3 3 0 000 6zM12.735 14c.618 0 1.093-.561.872-1.139a6.002 6.002 0 00-11.215 0c-.22.578.254 1.139.872 1.139h9.47z" />
+        </svg>
+      )}
+      <span className="font-medium text-white/70">{count}</span>
+      <span>{label}</span>
     </span>
   );
 }

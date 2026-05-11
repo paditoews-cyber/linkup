@@ -10,7 +10,8 @@ import AppShell from '@/components/AppShell';
 import EventCard from '@/components/EventCard';
 import { useAuth } from '@/context/AuthContext';
 import { useEvents } from '@/context/EventContext';
-import { Event } from '@/types';
+import { useFriends } from '@/context/FriendsContext';
+import { Event, getEventMode } from '@/types';
 
 type Tab = 'heute' | 'wochenende' | 'alle';
 
@@ -34,14 +35,25 @@ function groupByDay(events: Event[]): { label: string; events: Event[] }[] {
 export default function FeedPage() {
   const { currentUser } = useAuth();
   const { events, loading } = useEvents();
+  const { friends } = useFriends();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('alle');
+  const [tab, setTab] = useState<Tab>('heute');
 
   const now = new Date();
   const todayStart = startOfDay(now);
 
   const upcoming = [...events]
     .filter(e => new Date(e.dateTime) >= todayStart)
+    .filter(e => {
+      if (e.creatorUsername === currentUser) return true;
+      const m = getEventMode(e);
+      if (m === 'privat') return e.invitedUsers.includes(currentUser!);
+      if (m === 'offen') {
+        if (e.invitedUsers.includes(currentUser!)) return true;
+        return !!(e.friendsInviteFriends && e.invitedUsers.some(u => friends.includes(u)));
+      }
+      return false; // öffentlich events go to Entdecken only
+    })
     .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime());
 
   const filtered: Event[] = tab === 'heute'

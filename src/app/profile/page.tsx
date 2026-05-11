@@ -1,27 +1,63 @@
 'use client';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import AppShell from '@/components/AppShell';
-import UserAvatar from '@/components/UserAvatar';
+import UserAvatar, { clearAvatarCache } from '@/components/UserAvatar';
 import { useAuth } from '@/context/AuthContext';
 import { useEvents } from '@/context/EventContext';
 import { enablePush } from '@/hooks/usePush';
 
 export default function ProfilePage() {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, currentDisplayName, logout } = useAuth();
   const { eventsRsvpdJa } = useEvents();
   const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [testMsg, setTestMsg] = useState('');
+  const [photoKey, setPhotoKey] = useState(0);
+  const [uploading, setUploading] = useState(false);
 
   const rsvpd = eventsRsvpdJa(currentUser!).sort(
     (a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime(),
   );
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     router.replace('/login');
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const imgEl = document.createElement('img');
+      imgEl.onload = async () => {
+        const MAX = 256;
+        const scale = Math.min(MAX / imgEl.width, MAX / imgEl.height, 1);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(imgEl.width * scale);
+        canvas.height = Math.round(imgEl.height * scale);
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+        await fetch('/api/avatar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: currentUser, image: dataUrl }),
+        });
+
+        clearAvatarCache(currentUser!);
+        setPhotoKey(k => k + 1);
+        setUploading(false);
+      };
+      imgEl.src = ev.target?.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -42,9 +78,34 @@ export default function ProfilePage() {
 
       {/* Profile card */}
       <div className="mx-4 bg-[#252830] rounded-2xl p-6 flex flex-col items-center gap-3">
-        <UserAvatar username={currentUser!} size={80} />
+        <div className="relative">
+          <UserAvatar key={photoKey} username={currentUser!} size={80} />
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            className="absolute bottom-0 right-0 w-7 h-7 bg-[#7C5CBF] rounded-full flex items-center justify-center shadow-lg active:scale-90 transition-transform"
+          >
+            {uploading ? (
+              <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 text-white">
+                <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+              </svg>
+            )}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handlePhotoChange}
+          />
+        </div>
         <div className="text-center">
-          <h2 className="text-xl font-bold">{currentUser}</h2>
+          <h2 className="text-xl font-bold">{currentDisplayName ?? currentUser}</h2>
+          {currentDisplayName && currentDisplayName !== currentUser && (
+            <p className="text-white/30 text-xs mt-0.5">@{currentUser}</p>
+          )}
           <span className="inline-block mt-1.5 bg-[#7C5CBF]/20 text-[#a07de0] text-xs font-medium px-3 py-1 rounded-full">
             {rsvpd.length} {rsvpd.length === 1 ? 'Zusage' : 'Zusagen'}
           </span>

@@ -18,8 +18,11 @@ export default function FriendsPage() {
   const [tab, setTab] = useState<Tab>('freunde');
   const [search, setSearch] = useState('');
 
-  const others = allUsers.filter(u => u !== currentUser);
+  const others = allUsers.filter(u => u.username !== currentUser);
   const today = startOfDay(new Date());
+
+  const getDisplayName = (username: string) =>
+    allUsers.find(u => u.username === username)?.displayName ?? username;
 
   const friendActivity = events
     .filter(e => {
@@ -28,8 +31,12 @@ export default function FriendsPage() {
     })
     .sort((a, b) => new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime());
 
-  const filtered = search.trim()
-    ? others.filter(u => u.toLowerCase().includes(search.trim().toLowerCase()))
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? others.filter(u =>
+        u.username.toLowerCase().includes(q) ||
+        u.displayName.toLowerCase().includes(q),
+      )
     : others;
 
   const handleWhatsApp = () => {
@@ -38,10 +45,10 @@ export default function FriendsPage() {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
-  const getUserStatus = (u: string) => {
-    if (friends.includes(u)) return 'friend';
-    if (incoming.includes(u)) return 'incoming';
-    if (sent.includes(u)) return 'sent';
+  const getUserStatus = (username: string) => {
+    if (friends.includes(username)) return 'friend';
+    if (incoming.includes(username)) return 'incoming';
+    if (sent.includes(username)) return 'sent';
     return 'none';
   };
 
@@ -101,7 +108,7 @@ export default function FriendsPage() {
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Nutzer suchen..."
+              placeholder="Nach Name oder Benutzername suchen…"
               className="w-full bg-[#252830] rounded-xl pl-9 pr-4 py-3 text-sm text-white placeholder-white/30 outline-none focus:ring-2 focus:ring-[#7C5CBF] transition-shadow"
             />
           </div>
@@ -115,10 +122,10 @@ export default function FriendsPage() {
               <div className="space-y-2">
                 {incoming.map(u => (
                   <div key={u} className="bg-[#252830] rounded-2xl px-4 py-3 flex items-center gap-3">
-                    <UserAvatar username={u} size={44} />
+                    <UserAvatar username={u} displayName={getDisplayName(u)} size={44} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-white font-semibold text-[15px]">{u}</p>
-                      <p className="text-xs text-white/30 mt-0.5">Freundschaftsanfrage</p>
+                      <p className="text-white font-semibold text-[15px]">{getDisplayName(u)}</p>
+                      <p className="text-xs text-white/30 mt-0.5">@{u}</p>
                     </div>
                     <div className="flex gap-2">
                       <button
@@ -140,7 +147,7 @@ export default function FriendsPage() {
             </div>
           )}
 
-          {/* Friends list */}
+          {/* Mutual friends */}
           {friends.length > 0 && !search && (
             <div>
               <p className="text-xs font-semibold text-white/40 uppercase tracking-wide px-1 mb-2">
@@ -149,10 +156,10 @@ export default function FriendsPage() {
               <div className="space-y-2">
                 {friends.map(u => (
                   <div key={u} className="bg-[#252830] rounded-2xl px-4 py-3 flex items-center gap-3">
-                    <UserAvatar username={u} size={44} />
+                    <UserAvatar username={u} displayName={getDisplayName(u)} size={44} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-white font-semibold text-[15px]">{u}</p>
-                      <p className="text-xs text-[#a07de0] mt-0.5">Befreundet</p>
+                      <p className="text-white font-semibold text-[15px]">{getDisplayName(u)}</p>
+                      <p className="text-xs text-white/30 mt-0.5">@{u}</p>
                     </div>
                     <button
                       onClick={() => removeFriend(u)}
@@ -166,7 +173,7 @@ export default function FriendsPage() {
             </div>
           )}
 
-          {/* All users / search results */}
+          {/* Search results / all users */}
           {(search || friends.length === 0 && incoming.length === 0) && (
             <div>
               {search && (
@@ -183,16 +190,14 @@ export default function FriendsPage() {
                 <p className="text-center text-white/30 text-sm py-8">Niemanden gefunden</p>
               ) : (
                 <div className="space-y-2">
-                  {filtered.map(u => {
+                  {filtered.map(({ username: u, displayName: dn }) => {
                     const status = getUserStatus(u);
                     return (
                       <div key={u} className="bg-[#252830] rounded-2xl px-4 py-3 flex items-center gap-3">
-                        <UserAvatar username={u} size={44} />
+                        <UserAvatar username={u} displayName={dn} size={44} />
                         <div className="flex-1 min-w-0">
-                          <p className="text-white font-semibold text-[15px]">{u}</p>
-                          <p className="text-xs mt-0.5 text-white/30">
-                            {status === 'friend' ? 'Befreundet' : status === 'sent' ? 'Anfrage gesendet' : status === 'incoming' ? 'Möchte befreundet sein' : 'Noch nicht verbunden'}
-                          </p>
+                          <p className="text-white font-semibold text-[15px]">{dn}</p>
+                          <p className="text-xs mt-0.5 text-white/30">@{u}</p>
                         </div>
                         {status === 'none' && (
                           <button
@@ -234,7 +239,6 @@ export default function FriendsPage() {
             </div>
           )}
 
-          {/* Show all users link when searching within friends */}
           {!search && (friends.length > 0 || incoming.length > 0) && (
             <button
               onClick={() => setSearch(' ')}
@@ -279,8 +283,8 @@ export default function FriendsPage() {
                     <div className="flex items-center gap-2 mt-3 flex-wrap">
                       {friendsGoing.map(f => (
                         <div key={f} className="flex items-center gap-1.5 bg-white/5 rounded-full pl-0.5 pr-2.5 py-0.5">
-                          <UserAvatar username={f} size={18} />
-                          <span className="text-white/65 text-xs">{f}</span>
+                          <UserAvatar username={f} displayName={getDisplayName(f)} size={18} />
+                          <span className="text-white/65 text-xs">{getDisplayName(f)}</span>
                         </div>
                       ))}
                     </div>

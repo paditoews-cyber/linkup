@@ -3,7 +3,21 @@
     "allow": [
       "PowerShell(vercel --version 2>&1)",
       "PowerShell(npm install -g vercel 2>&1)",
-      "PowerShell(vercel --version)"
+      "PowerShell(vercel --version)",
+      "Bash(npm *)",
+      "Bash(git *)",
+      "Bash(vercel *)",
+      "Bash(node *)",
+      "PowerShell(npm *)",
+      "PowerShell(git *)",
+      "PowerShell(vercel *)",
+      "PowerShell(node *)",
+      "PowerShell(npx *)",
+      "Bash(mkdir \"c:\\\\Users\\\\padit\\\\linkup\\\\src\\\\app\\\\api\\\\avatar\\\\[username]\" 2>/dev/null; echo done)",
+      "PowerShell(Set-Location \"c:\\\\Users\\\\padit\\\\linkup\"; vercel deploy --prod --yes 2>&1 | Where-Object { $_ -match \"Production:|Aliased:|✓|Error|fail\" })"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\padit\\linkup\\src\\app\\api\\avatar"
     ]
   }
 }

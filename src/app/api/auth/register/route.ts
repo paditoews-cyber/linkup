@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getUser, getUserByEmail, saveUser, createSession } from '@/lib/redis';
+import { getUser, getUserByEmail, saveUser, createSession, buildDisplayName } from '@/lib/redis';
 
 export async function POST(req: NextRequest) {
-  const { username, password, email } = await req.json();
+  const { username, password, email, firstName, lastName } = await req.json();
 
   const u = (username ?? '').trim();
   const e = (email ?? '').trim().toLowerCase();
+  const fn = (firstName ?? '').trim();
+  const ln = (lastName ?? '').trim();
 
   if (!u || !password || !e) {
     return NextResponse.json({ error: 'Alle Felder ausfüllen' }, { status: 400 });
@@ -33,10 +35,11 @@ export async function POST(req: NextRequest) {
   }
 
   const passwordHash = await bcrypt.hash(password as string, 10);
-  await saveUser(u, passwordHash, e);
+  await saveUser(u, passwordHash, e, fn || undefined, ln || undefined);
 
+  const displayName = buildDisplayName({ username: u, passwordHash, firstName: fn || undefined, lastName: ln || undefined });
   const token = await createSession(u);
-  const res = NextResponse.json({ username: u });
+  const res = NextResponse.json({ username: u, displayName });
   res.cookies.set('linkup-session', token, {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30,
   });

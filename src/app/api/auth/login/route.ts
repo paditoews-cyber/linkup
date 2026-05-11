@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getUser, getUserByEmail, createSession } from '@/lib/redis';
+import { getUser, getUserByEmail, createSession, buildDisplayName } from '@/lib/redis';
 
 export async function POST(req: NextRequest) {
   const { username, password } = await req.json();
@@ -19,7 +19,8 @@ export async function POST(req: NextRequest) {
   }
 
   const token = await createSession(user.username);
-  const res = NextResponse.json({ username: user.username });
+  const displayName = buildDisplayName(user);
+  const res = NextResponse.json({ username: user.username, displayName });
   res.cookies.set('linkup-session', token, {
     httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30,
   });

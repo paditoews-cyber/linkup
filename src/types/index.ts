@@ -1,5 +1,6 @@
 export type RsvpStatus = 'ja' | 'vielleicht' | 'nein';
 export type EventStatus = 'geplant' | 'fest';
+export type EventMode = 'privat' | 'offen' | 'öffentlich';
 
 export interface Category {
   emoji: string;
@@ -43,30 +44,30 @@ export interface Event {
   id: string;
   title: string;
   description: string;
-  location: string;        // Kurzname (Stadt/Ort) für Feed-Anzeige
-  locationAddress: string; // Volle Adresse für Detail-Seite
+  location: string;
+  locationAddress: string;
   locationLat?: number;
   locationLng?: number;
   dateTime: string;
   creatorUsername: string;
+  creatorDisplayName?: string;
   invitedUsers: string[];
   rsvps: Record<string, RsvpStatus>;
   status: EventStatus;
   category: string;
+  festThreshold?: number;
+  maxSpots?: number;
+  mode?: EventMode;
+  allowPlusOne?: boolean;
+  friendsInviteFriends?: boolean;
+  // legacy fields kept for backward compat:
+  allowFriendsOfFriends?: boolean;
+  isPublic?: boolean;
 }
 
-export const USERS: Record<string, string> = {
-  Patrick: 'pt',
-  Lukas: 'lb',
-  user1: 'pw1',
-  user2: 'pw2',
-  user3: 'pw3',
-  user4: 'pw4',
-  user5: 'pw5',
-  user6: 'pw6',
-  user7: 'pw7',
-  user8: 'pw8',
-  user9: 'pw9',
-};
+export function getEventMode(e: Event): EventMode {
+  if (e.mode) return e.mode;
+  if (e.isPublic) return 'öffentlich';
+  return 'privat';
+}
 
-export const ALL_USERS = Object.keys(USERS);

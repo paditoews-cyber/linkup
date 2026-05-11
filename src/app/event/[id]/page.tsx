@@ -8,13 +8,17 @@ import UserAvatar from '@/components/UserAvatar';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useAuth } from '@/context/AuthContext';
 import { useEvents } from '@/context/EventContext';
-import { RsvpStatus, CATEGORIES } from '@/types';
+import { useFriends } from '@/context/FriendsContext';
+import { RsvpStatus, CATEGORIES, getEventMode } from '@/types';
 
 export default function EventDetailPage({ params }: { params: { id: string } }) {
   const { currentUser } = useAuth();
-  const { findById, setRsvp, deleteEvent } = useEvents();
+  const { findById, setRsvp, deleteEvent, inviteFriends } = useEvents();
+  const { friends } = useFriends();
   const router = useRouter();
   const [showDelete, setShowDelete] = useState(false);
+  const [inviting, setInviting] = useState<string[]>([]);
+  const [inviteMsg, setInviteMsg] = useState('');
 
   const event = findById(params.id);
 
@@ -35,11 +39,36 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
   const userRsvp = event.rsvps[currentUser!];
   const cat = CATEGORIES.find(c => c.label === event.category);
   const isFest = event.status === 'fest';
+  const jaCount = Object.values(event.rsvps).filter(v => v === 'ja').length;
+  const remainingSpots = event.maxSpots && event.maxSpots > 0 ? event.maxSpots - jaCount : null;
+  const isFull = remainingSpots !== null && remainingSpots <= 0;
+
   const byStatus = (s: RsvpStatus) =>
-    Object.entries(event.rsvps)
-      .filter(([, v]) => v === s)
-      .map(([u]) => u);
+    Object.entries(event.rsvps).filter(([, v]) => v === s).map(([u]) => u);
   const pending = event.invitedUsers.filter(u => !event.rsvps[u]);
+
+  const eventMode = getEventMode(event);
+  const uninvitedFriends = friends.filter(
+    u => !event.invitedUsers.includes(u) && u !== event.creatorUsername,
+  );
+  const canInviteFriends = !isCreator && userRsvp === 'ja' &&
+    eventMode === 'privat' && !!event.allowPlusOne && !isFull && uninvitedFriends.length > 0;
+
+  const toggleInvite = (u: string) =>
+    setInviting(prev =>
+      prev.includes(u)
+        ? prev.filter(x => x !== u)
+        : prev.length >= 1 ? [u] : [...prev, u], // max 1 for plus-one
+    );
+
+  const handleInvite = async () => {
+    if (!inviting.length) return;
+    setInviteMsg('Lädt ein...');
+    const count = await inviteFriends(event.id, currentUser!, inviting);
+    setInviting([]);
+    setInviteMsg(count > 0 ? `✅ ${count} Freund${count !== 1 ? 'e' : ''} eingeladen` : '❌ Fehler');
+    setTimeout(() => setInviteMsg(''), 3000);
+  };
 
   return (
     <AppShell>
@@ -80,13 +109,18 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
             {cat && <span className="text-3xl leading-none mt-0.5">{cat.emoji}</span>}
             <div className="flex-1 min-w-0">
               <h2 className="text-xl font-bold">{event.title}</h2>
-              <div className="flex items-center gap-1.5 mt-1">
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                 <span className="relative flex h-2 w-2">
                   <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${isFest ? 'bg-emerald-400' : 'bg-blue-400'}`} />
                   <span className={`relative inline-flex rounded-full h-2 w-2 ${isFest ? 'bg-emerald-400' : 'bg-blue-400'}`} />
                 </span>
                 <span className={`text-xs font-medium ${isFest ? 'text-emerald-400' : 'text-blue-400'}`}>
                   {isFest ? 'Fest' : 'Geplant'}
+                </span>
+                <span className="text-white/20 text-xs">·</span>
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${{ privat: 'bg-yellow-400', offen: 'bg-[#7C5CBF]', öffentlich: 'bg-red-500' }[eventMode]}`} />
+                <span className={`text-xs font-medium ${{ privat: 'text-yellow-400', offen: 'text-[#a07de0]', öffentlich: 'text-red-400' }[eventMode]}`}>
+                  {{ privat: 'Privat', offen: 'Offen', öffentlich: 'Öffentlich' }[eventMode]}
                 </span>
                 {cat && <span className="text-white/30 text-xs">· {cat.label}</span>}
               </div>
@@ -98,7 +132,7 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
           <div className="space-y-2.5">
             <div className="flex items-start gap-2 text-sm text-white/55">
               <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-white/35">
-                <path fillRule="evenodd" d="M4 1.75a.75.75 0 01.75.75V3h6.5V2.5a.75.75 0 011.5 0V3h.25A2.75 2.75 0 0115.75 5.75v7.5A2.75 2.75 0 0113 16H3A2.75 2.75 0 01.25 13.25v-7.5A2.75 2.75 0 013 3h.25V2.5A.75.75 0 014 1.75z" clipRule="evenodd" />
+                <path fillRule="evenodd" d="M4 1.75a.75.75 0 01.75.75V3h6.5V2.5a.75.75 0 011.5 0V3h.25A2.75 2.75 0 0115.75 5.75v7.5A2.75 2.75 0 0113 16H3A2.75 2.75 0 01.25 13.25v-7.5A2.75 2.25 0 013 3h.25V2.5A.75.75 0 014 1.75z" clipRule="evenodd" />
               </svg>
               {format(new Date(event.dateTime), 'EEEE, dd. MMMM yyyy – HH:mm', { locale: de })}
             </div>
@@ -120,28 +154,90 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
               <UserAvatar username={event.creatorUsername} size={20} />
               <span className="text-white/50 text-sm">{event.creatorUsername}</span>
             </div>
+            {event.maxSpots && event.maxSpots > 0 && (
+              <div className="flex items-center gap-2">
+                <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 shrink-0 text-white/35">
+                  <path d="M8 8a3 3 0 100-6 3 3 0 000 6zM2.5 14.25c0 .414.336.75.75.75h9.5a.75.75 0 000-1.5H9.62a4.5 4.5 0 00-7.12 0H3.25a.75.75 0 00-.75.75z" />
+                </svg>
+                <span className={`text-sm ${isFull ? 'text-red-400' : 'text-white/55'}`}>
+                  {jaCount}/{event.maxSpots} Plätze
+                  {isFull && ' · Ausgebucht'}
+                  {!isFull && remainingSpots !== null && ` · ${remainingSpots} frei`}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
         {/* RSVP buttons */}
-        <div className="bg-[#252830] rounded-2xl p-5">
-          <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-3">Deine Antwort</p>
-          <div className="flex gap-2">
-            {(['ja', 'vielleicht', 'nein'] as RsvpStatus[]).map((s, i) => (
-              <button
-                key={s}
-                onClick={() => setRsvp(event.id, currentUser!, s)}
-                className={`flex-1 py-3 rounded-xl text-sm transition-all font-medium ${
-                  userRsvp === s
-                    ? 'bg-[#7C5CBF]/25 border border-[#7C5CBF] text-white font-semibold'
-                    : 'bg-white/6 text-white/45 hover:bg-white/10'
-                }`}
-              >
-                {['✅ Ja', '❓ Vielleicht', '❌ Nein'][i]}
-              </button>
-            ))}
+        {!isCreator && (
+          <div className="bg-[#252830] rounded-2xl p-5">
+            <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-3">Deine Antwort</p>
+            <div className="flex gap-2">
+              {(['ja', 'vielleicht', 'nein'] as RsvpStatus[]).map((s, i) => {
+                const blocked = s === 'ja' && isFull && userRsvp !== 'ja';
+                return (
+                  <button
+                    key={s}
+                    disabled={blocked}
+                    onClick={() => !blocked && setRsvp(event.id, currentUser!, s)}
+                    className={`flex-1 py-3 rounded-xl text-sm transition-all font-medium ${
+                      userRsvp === s
+                        ? 'bg-[#7C5CBF]/25 border border-[#7C5CBF] text-white font-semibold'
+                        : blocked
+                        ? 'bg-white/4 text-white/20 cursor-not-allowed'
+                        : 'bg-white/6 text-white/45 hover:bg-white/10'
+                    }`}
+                  >
+                    {blocked ? '🚫 Voll' : ['✅ Ja', '❓ Vielleicht', '❌ Nein'][i]}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Plus-One einladen */}
+        {canInviteFriends && (
+          <div className="bg-[#252830] rounded-2xl p-5">
+            <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-1">Einen Freund mitbringen</p>
+            {remainingSpots !== null && (
+              <p className="text-xs text-white/30 mb-3">
+                {remainingSpots} Platz{remainingSpots !== 1 ? 'e' : ''} noch frei
+              </p>
+            )}
+            <div className="space-y-1">
+              {uninvitedFriends.map(u => (
+                <button
+                  key={u}
+                  onClick={() => toggleInvite(u)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all border ${
+                    inviting.includes(u)
+                      ? 'bg-[#7C5CBF]/15 border-[#7C5CBF]/50'
+                      : 'border-transparent hover:bg-white/5'
+                  }`}
+                >
+                  <UserAvatar username={u} size={28} />
+                  <span className="flex-1 text-left text-sm text-white/80">{u}</span>
+                  {inviting.includes(u) && (
+                    <svg viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4 text-[#7C5CBF]">
+                      <path fillRule="evenodd" d="M12.416 3.376a.75.75 0 01.208 1.04l-5 7.5a.75.75 0 01-1.154.114l-3-3a.75.75 0 011.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 011.04-.207z" clipRule="evenodd" />
+                    </svg>
+                  )}
+                </button>
+              ))}
+            </div>
+            {inviting.length > 0 && (
+              <button
+                onClick={handleInvite}
+                className="mt-3 w-full py-3 bg-[#7C5CBF] rounded-xl text-white text-sm font-semibold active:scale-[0.98] transition-transform"
+              >
+                {inviting.length} Freund{inviting.length !== 1 ? 'e' : ''} einladen
+              </button>
+            )}
+            {inviteMsg && <p className="mt-2 text-xs text-center text-white/50">{inviteMsg}</p>}
+          </div>
+        )}
 
         {/* Attendees */}
         <div className="bg-[#252830] rounded-2xl p-5">

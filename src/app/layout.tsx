@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { EventProvider } from '@/context/EventContext';
+import { FriendsProvider } from '@/context/FriendsContext';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -33,7 +34,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="de">
       <body className={`${inter.className} bg-[#1a1d24] text-white`}>
         <AuthProvider>
-          <EventProvider>{children}</EventProvider>
+          <EventProvider>
+            <FriendsProvider>{children}</FriendsProvider>
+          </EventProvider>
         </AuthProvider>
       </body>
     </html>

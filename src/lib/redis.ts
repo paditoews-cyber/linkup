@@ -22,7 +22,24 @@ export async function saveEvents(events: unknown[]) {
 
 // ── Users ────────────────────────────────────────────────────────────────────
 
-type UserRecord = { username: string; passwordHash: string; email?: string };
+export type UserRecord = {
+  username: string;
+  passwordHash: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+};
+
+export interface UserInfo {
+  username: string;
+  displayName: string;
+}
+
+export function buildDisplayName(r: UserRecord): string {
+  if (r.firstName && r.lastName) return `${r.firstName} ${r.lastName}`;
+  if (r.firstName) return r.firstName;
+  return r.username;
+}
 
 export async function getUser(username: string): Promise<UserRecord | null> {
   const data = await redis.get<string>(`user:${username.toLowerCase()}`);
@@ -38,25 +55,41 @@ export async function getUserByEmail(email: string): Promise<UserRecord | null> 
   return getUser(typeof username === 'string' ? username : (username as unknown as string));
 }
 
-export async function saveUser(username: string, passwordHash: string, email?: string) {
+export async function saveUser(
+  username: string,
+  passwordHash: string,
+  email?: string,
+  firstName?: string,
+  lastName?: string,
+) {
   const obj: UserRecord = { username, passwordHash };
   if (email) obj.email = email.toLowerCase();
+  if (firstName) obj.firstName = firstName;
+  if (lastName) obj.lastName = lastName;
   await redis.set(`user:${username.toLowerCase()}`, JSON.stringify(obj));
-  if (email) {
-    await redis.set(`email-to-user:${email.toLowerCase()}`, username);
-  }
-  const users = await getAllUsernames();
-  if (!users.some(u => u.toLowerCase() === username.toLowerCase())) {
-    await redis.set(USERS_KEY, JSON.stringify([...users, username]));
+  if (email) await redis.set(`email-to-user:${email.toLowerCase()}`, username);
+  const users = await getAllUsers();
+  if (!users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+    const displayName = buildDisplayName(obj);
+    await redis.set(USERS_KEY, JSON.stringify([...users, { username, displayName }]));
   }
 }
 
-export async function getAllUsernames(): Promise<string[]> {
+export async function getAllUsers(): Promise<UserInfo[]> {
   const data = await redis.get<string>(USERS_KEY);
   if (!data) return [];
   try {
-    return typeof data === 'string' ? JSON.parse(data) : (data as string[]);
+    const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+    if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
+      // backward compat: old format was string[]
+      return (parsed as string[]).map(u => ({ username: u, displayName: u }));
+    }
+    return parsed as UserInfo[];
   } catch { return []; }
+}
+
+export async function getAllUsernames(): Promise<string[]> {
+  return (await getAllUsers()).map(u => u.username);
 }
 
 // ── Sessions ─────────────────────────────────────────────────────────────────
