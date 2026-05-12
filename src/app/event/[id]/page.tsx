@@ -53,6 +53,9 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
   );
   const canInviteFriends = !isCreator && userRsvp === 'ja' &&
     eventMode === 'privat' && !!event.allowPlusOne && !isFull && uninvitedFriends.length > 0;
+  const canInviteOffen = eventMode === 'offen' &&
+    (isCreator || event.invitedUsers.includes(currentUser!)) &&
+    uninvitedFriends.length > 0;
 
   const toggleInvite = (u: string) =>
     setInviting(prev =>
@@ -197,7 +200,7 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
           </div>
         )}
 
-        {/* Plus-One einladen */}
+        {/* Plus-One einladen (privat) */}
         {canInviteFriends && (
           <div className="bg-[#252830] rounded-2xl p-5">
             <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-1">Einen Freund mitbringen</p>
@@ -211,6 +214,46 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
                 <button
                   key={u}
                   onClick={() => toggleInvite(u)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all border ${
+                    inviting.includes(u)
+                      ? 'bg-[#7C5CBF]/15 border-[#7C5CBF]/50'
+                      : 'border-transparent hover:bg-white/5'
+                  }`}
+                >
+                  <UserAvatar username={u} size={28} />
+                  <span className="flex-1 text-left text-sm text-white/80">{u}</span>
+                  {inviting.includes(u) && (
+                    <svg viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4 text-[#7C5CBF]">
+                      <path fillRule="evenodd" d="M12.416 3.376a.75.75 0 01.208 1.04l-5 7.5a.75.75 0 01-1.154.114l-3-3a.75.75 0 011.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 011.04-.207z" clipRule="evenodd" />
+                    </svg>
+                  )}
+                </button>
+              ))}
+            </div>
+            {inviting.length > 0 && (
+              <button
+                onClick={handleInvite}
+                className="mt-3 w-full py-3 bg-[#7C5CBF] rounded-xl text-white text-sm font-semibold active:scale-[0.98] transition-transform"
+              >
+                {inviting.length} Freund{inviting.length !== 1 ? 'e' : ''} einladen
+              </button>
+            )}
+            {inviteMsg && <p className="mt-2 text-xs text-center text-white/50">{inviteMsg}</p>}
+          </div>
+        )}
+
+        {/* Freunde einladen (offen) */}
+        {canInviteOffen && (
+          <div className="bg-[#252830] rounded-2xl p-5">
+            <p className="text-xs font-semibold text-white/40 uppercase tracking-wide mb-1">Freunde einladen</p>
+            <p className="text-xs text-white/30 mb-3">Lade deine Freunde zu diesem Event ein</p>
+            <div className="space-y-1">
+              {uninvitedFriends.map(u => (
+                <button
+                  key={u}
+                  onClick={() => setInviting(prev =>
+                    prev.includes(u) ? prev.filter(x => x !== u) : [...prev, u]
+                  )}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all border ${
                     inviting.includes(u)
                       ? 'bg-[#7C5CBF]/15 border-[#7C5CBF]/50'
